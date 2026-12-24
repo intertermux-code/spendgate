@@ -155,6 +155,24 @@ class ReportTest(unittest.TestCase):
         self.assertNotIn("Traceback", err.getvalue())
 
 
+    def _assert_invalid_ledger_fails_cleanly(self, filename: str, payload: bytes) -> None:
+        bad_path = pathlib.Path(tempfile.mkdtemp()) / filename
+        bad_path.write_bytes(payload)
+        err = io.StringIO()
+        with redirect_stdout(io.StringIO()) as out, redirect_stderr(err):
+            code = main(["report", "-d", str(bad_path)])
+        self.assertEqual(code, 1)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("spendgate:", err.getvalue())
+        self.assertNotIn("Traceback", err.getvalue())
+        self.assertEqual(bad_path.read_bytes(), payload)
+
+    def test_empty_ledger_file_fails_cleanly(self) -> None:
+        self._assert_invalid_ledger_fails_cleanly("empty.sqlite", b"")
+
+    def test_corrupt_ledger_file_fails_cleanly(self) -> None:
+        self._assert_invalid_ledger_fails_cleanly("corrupt.sqlite", b"not a sqlite database\x00\xff")
+
     def test_reading_a_ledger_never_creates_or_migrates_one(self) -> None:
         # The pitch is a file you scp off the box: reporting on it must be a
         # purely read operation.

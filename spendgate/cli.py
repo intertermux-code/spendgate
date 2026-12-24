@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import sqlite3
 import sys
 from typing import Sequence
 
@@ -81,7 +82,14 @@ def _report(args: argparse.Namespace) -> int:
     except FileNotFoundError:
         print(f"spendgate: no ledger at {path}. Has the proxy written any calls yet?", file=sys.stderr)
         return 1
-    print(emit(collect(ledger, args.month), path, args.json))
+    try:
+        report = collect(ledger, args.month)
+    except sqlite3.DatabaseError as error:
+        if isinstance(error, sqlite3.ProgrammingError):
+            raise
+        print(f"spendgate: {path} is not a valid spendgate ledger ({error})", file=sys.stderr)
+        return 1
+    print(emit(report, path, args.json))
     return 0
 
 
